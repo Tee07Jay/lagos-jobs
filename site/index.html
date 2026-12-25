@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lagos job drop</title>
+<style>
+:root{--bg:#fff;--fg:#14213d;--line:#d5dee8;--link:#0b5cad;--new:#0a7a3d;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#101826;--fg:#eaf0f7;--line:#2b3a53;--link:#8cc4ff;--new:#6fe0a0}}
+body{margin:0 auto;max-width:40rem;padding:1rem;background:var(--bg);color:var(--fg);font:1rem/1.5 system-ui,sans-serif}
+input,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.55rem}
+input{width:100%;box-sizing:border-box;margin-bottom:.5rem}
+article{border-top:1px solid var(--line);padding:1rem 0;overflow-wrap:anywhere}
+article a{color:var(--link);font-weight:700}p{margin:.3rem 0}
+.new{color:var(--new);font-weight:700}
+</style>
+</head>
+<body>
+<h1>Lagos job drop</h1>
+<p id="status">Loading jobs…</p>
+<input id="q" type="search" placeholder="Search title or company" aria-label="Search">
+<select id="view" aria-label="Show">
+  <option value="open">Not applied yet</option>
+  <option value="new">Found in last 24 hours</option>
+  <option value="applied">Applied</option>
+</select>
+<p>Never pay anyone to get a job.</p>
+<main id="list"></main>
+<script>
+let jobs = [], applied = [];
+try { applied = JSON.parse(localStorage.getItem('applied')) || []; } catch (e) {}
+const $ = id => document.getElementById(id);
+const add = (parent, tag, text, cls) => {
+  const el = document.createElement(tag);
+  el.textContent = text || '';
+  if (cls) el.className = cls;
+  parent.appendChild(el);
+  return el;
+};
+function render() {
+  const q = $('q').value.toLowerCase(), view = $('view').value;
+  const dayAgo = Date.now() - 864e5;
+  const shown = jobs.filter(j =>
+    (j.title + ' ' + j.company).toLowerCase().includes(q) &&
+    (view === 'applied') === applied.includes(j.link) &&
+    (view !== 'new' || Date.parse(j.first_seen) > dayAgo));
+  $('list').textContent = '';
+  if (!shown.length) add($('list'), 'p', 'No jobs here yet. Try another search or view.');
+  shown.slice(0, 200).forEach(j => {
+    const card = add($('list'), 'article');
+    if (Date.parse(j.first_seen) > dayAgo) add(card, 'p', 'New', 'new');
+    const a = add(card, 'a', j.title);
+    if (/^https?:\/\//.test(j.link)) a.href = j.link;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    add(card, 'p', [j.company, j.place, j.salary].filter(Boolean).join(', '));
+    add(card, 'p', j.summary);
+    const done = applied.includes(j.link);
+    add(card, 'button', done ? 'Move back' : 'Mark as applied').onclick = () => {
+      applied = done ? applied.filter(x => x !== j.link) : [...applied, j.link];
+      try { localStorage.setItem('applied', JSON.stringify(applied)); } catch (e) {}
+      render();
+    };
+  });
+}
+$('q').oninput = $('view').onchange = render;
+function load() {
+  fetch('jobs.json?t=' + Date.now())
+    .then(r => { if (!r.ok) throw 0; return r.json(); })
+    .then(data => {
+      jobs = data.jobs;
+      $('status').textContent = jobs.length + ' jobs. Last updated ' + new Date(data.updated).toLocaleString();
+      render();
+    })
+    .catch(() => { $('status').textContent = 'No job list yet. Check back after the next update.'; });
+}
+load();
+setInterval(load, 15 * 60 * 1000);
+</script>
+</body>
+</html>
