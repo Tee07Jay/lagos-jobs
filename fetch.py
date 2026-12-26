@@ -17,7 +17,7 @@ def clean(text):
 def search(words):
     body = json.dumps({"keywords": words, "location": LOCATION}).encode()
     req = urllib.request.Request(
-        f"https://jooble.org/api/{KEY}", data=body,
+        f"https://ng.jooble.org/api/{KEY}", data=body,
         headers={"Content-Type": "application/json", "User-Agent": "lagos-jobs/1.0"})
     with urllib.request.urlopen(req, timeout=30) as res:
         return json.load(res).get("jobs", [])
